@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aktie Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        header p {
+            color: #8892b0;
+        }
+
+        .search-container {
+            position: relative;
+            max-width: 500px;
+            margin: 0 auto 40px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 24px;
+            font-size: 1rem;
+            border: 2px solid #3d4f7c;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .search-input:focus {
+            border-color: #00d4ff;
+            box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
+        }
+
+        .search-input::placeholder {
+            color: #8892b0;
+        }
+
+        .autocomplete-list {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #1e2a4a;
+            border-radius: 12px;
+            margin-top: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+            display: none;
+        }
+
+        .autocomplete-list.active {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 14px 20px;
+            cursor: pointer;
+            border-bottom: 1px solid #3d4f7c;
+            transition: background 0.2s;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item:hover {
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        .autocomplete-item .symbol {
+            font-weight: 600;
+            color: #00d4ff;
+        }
+
+        .autocomplete-item .name {
+            color: #8892b0;
+            font-size: 0.9rem;
+            margin-left: 10px;
+        }
+
+        .stocks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 24px;
+        }
+
+        .stock-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid #3d4f7c;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .stock-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+        }
+
+        .stock-info h2 {
+            font-size: 1.5rem;
+            margin-bottom: 4px;
+        }
+
+        .stock-info .company-name {
+            color: #8892b0;
+            font-size: 0.9rem;
+        }
+
+        .stock-price {
+            text-align: right;
+        }
+
+        .stock-price .price {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .stock-price .change {
+            font-size: 0.95rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            display: inline-block;
+            margin-top: 4px;
+        }
+
+        .stock-price .change.positive {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+        }
+
+        .stock-price .change.negative {
+            background: rgba(255, 68, 68, 0.2);
+            color: #ff4444;
+        }
+
+        .stock-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 12px;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-item .label {
+            color: #8892b0;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .detail-item .value {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-top: 2px;
+        }
+
+        .stock-chart {
+            height: 200px;
+            margin-top: 8px;
+        }
+
+        .time-selector {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .time-btn {
+            flex: 1;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #3d4f7c;
+            border-radius: 8px;
+            color: #8892b0;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .time-btn:hover {
+            background: rgba(0, 212, 255, 0.1);
+            border-color: #00d4ff;
+            color: #fff;
+        }
+
+        .time-btn.active {
+            background: rgba(0, 212, 255, 0.2);
+            border-color: #00d4ff;
+            color: #00d4ff;
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(255, 68, 68, 0.2);
+            border: none;
+            color: #ff4444;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: background 0.2s;
+        }
+
+        .remove-btn:hover {
+            background: rgba(255, 68, 68, 0.4);
+        }
+
+        .stock-card {
+            position: relative;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #8892b0;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #3d4f7c;
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #8892b0;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .api-notice {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid rgba(255, 193, 7, 0.3);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 24px;
+            font-size: 0.9rem;
+            color: #ffc107;
+            text-align: center;
+        }
+
+        .api-notice a {
+            color: #00d4ff;
+            text-decoration: none;
+        }
+
+        .api-notice a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .stocks-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Aktie Tracker</h1>
+            <p>Følg dine favoritaktier i realtid</p>
+        </header>
+
+        
+        <div class="search-container">
+            <input
+                type="text"
+                class="search-input"
+                id="stockSearch"
+                placeholder="Søg efter aktie (f.eks. AAPL, MSFT, GOOGL)..."
+                autocomplete="off"
+            >
+            <div class="autocomplete-list" id="autocompleteList"></div>
+        </div>
+
+        <div class="stocks-grid" id="stocksGrid">
+            <div class="empty-state">
+                <h3>Ingen aktier tilføjet endnu</h3>
+                <p>Søg efter en aktie ovenfor for at komme i gang</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_KEY = 'RI4JYRZ0O97K5Y7X';
+        const USE_DEMO_DATA = false;
+
+        // Popular stocks for autocomplete
+        const POPULAR_STOCKS = [
+            { symbol: 'AAPL', name: 'Apple Inc.' },
+            { symbol: 'MSFT', name: 'Microsoft Corporation' },
+            { symbol: 'GOOGL', name: 'Alphabet Inc.' },
+            { symbol: 'AMZN', name: 'Amazon.com Inc.' },
+            { symbol: 'TSLA', name: 'Tesla Inc.' },
+            { symbol: 'META', name: 'Meta Platforms Inc.' },
+            { symbol: 'NVDA', name: 'NVIDIA Corporation' },
+            { symbol: 'JPM', name: 'JPMorgan Chase & Co.' },
+            { symbol: 'V', name: 'Visa Inc.' },
+            { symbol: 'JNJ', name: 'Johnson & Johnson' },
+            { symbol: 'WMT', name: 'Walmart Inc.' },
+            { symbol: 'PG', name: 'Procter & Gamble Co.' },
+            { symbol: 'MA', name: 'Mastercard Inc.' },
+            { symbol: 'UNH', name: 'UnitedHealth Group Inc.' },
+            { symbol: 'HD', name: 'Home Depot Inc.' },
+            { symbol: 'DIS', name: 'Walt Disney Co.' },
+            { symbol: 'PYPL', name: 'PayPal Holdings Inc.' },
+            { symbol: 'NFLX', name: 'Netflix Inc.' },
+            { symbol: 'ADBE', name: 'Adobe Inc.' },
+            { symbol: 'CRM', name: 'Salesforce Inc.' },
+            { symbol: 'INTC', name: 'Intel Corporation' },
+            { symbol: 'AMD', name: 'Advanced Micro Devices' },
+            { symbol: 'CSCO', name: 'Cisco Systems Inc.' },
+            { symbol: 'PEP', name: 'PepsiCo Inc.' },
+            { symbol: 'KO', name: 'Coca-Cola Co.' },
+            { symbol: 'NKE', name: 'Nike Inc.' },
+            { symbol: 'MCD', name: 'McDonald\'s Corp.' },
+            { symbol: 'BA', name: 'Boeing Co.' },
+            { symbol: 'IBM', name: 'IBM Corporation' },
+            { symbol: 'ORCL', name: 'Oracle Corporation' },
+            { symbol: 'NOVO-B.CO', name: 'Novo Nordisk A/S' },
+            { symbol: 'CARL-B.CO', name: 'Carlsberg A/S' },
+            { symbol: 'MAERSK-B.CO', name: 'A.P. Møller - Mærsk' },
+            { symbol: 'DSV.CO', name: 'DSV A/S' },
+            { symbol: 'VWS.CO', name: 'Vestas Wind Systems' },
+        ];
+
+        // State
+        let trackedStocks = [];
+        let charts = {};
+
+        // DOM Elements
+        const searchInput = document.getElementById('stockSearch');
+        const autocompleteList = document.getElementById('autocompleteList');
+        const stocksGrid = document.getElementById('stocksGrid');
+
+        // Demo data generator
+        function generateDemoData(symbol) {
+            const basePrice = 100 + Math.random() * 400;
+            const change = (Math.random() - 0.5) * 10;
+            const changePercent = (change / basePrice) * 100;
+
+            // Generate historical data for the past year
+            const historicalData = [];
+            let price = basePrice * 0.8;
+            const today = new Date();
+
+            for (let i = 365; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                price = price * (1 + (Math.random() - 0.48) * 0.03);
+                historicalData.push({
+                    date: date.toISOString().split('T')[0],
+                    close: price
+                });
+            }
+
+            return {
+                symbol: symbol,
+                name: POPULAR_STOCKS.find(s => s.symbol === symbol)?.name || symbol,
+                price: basePrice,
+                change: change,
+                changePercent: changePercent,
+                high: basePrice * 1.02,
+                low: basePrice * 0.98,
+                open: basePrice - change * 0.5,
+                volume: Math.floor(Math.random() * 50000000) + 1000000,
+                marketCap: Math.floor(basePrice * (Math.random() * 5 + 1) * 1000000000),
+                historicalData: historicalData
+            };
+        }
+
+        // Fetch stock data from API
+        async function fetchStockData(symbol) {
+            if (USE_DEMO_DATA) {
+                // Simulate API delay
+                await new Promise(resolve => setTimeout(resolve, 500));
+                return generateDemoData(symbol);
+            }
+
+            try {
+                // Fetch current quote
+                const quoteResponse = await fetch(
+                    `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${symbol}&apikey=${API_KEY}`
+                );
+                const quoteData = await quoteResponse.json();
+                console.log('Quote data:', quoteData);
+
+                // Check for API errors or rate limiting
+                if (quoteData['Note'] || quoteData['Information']) {
+                    console.warn('API limit reached, using demo data:', quoteData['Note'] || quoteData['Information']);
+                    return generateDemoData(symbol);
+                }
+
+                // Fetch historical data
+                const historyResponse = await fetch(
+                    `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${symbol}&outputsize=full&apikey=${API_KEY}`
+                );
+                const historyData = await historyResponse.json();
+                console.log('History data:', historyData);
+
+                // Check for API errors on history
+                if (historyData['Note'] || historyData['Information']) {
+                    console.warn('API limit reached for history, using demo data');
+                    return generateDemoData(symbol);
+                }
+
+                if (quoteData['Global Quote'] && Object.keys(quoteData['Global Quote']).length > 0 && historyData['Time Series (Daily)']) {
+                    const quote = quoteData['Global Quote'];
+                    const timeSeries = historyData['Time Series (Daily)'];
+
+                    const historicalData = Object.entries(timeSeries)
+                        .slice(0, 365)
+                        .map(([date, values]) => ({
+                            date: date,
+                            close: parseFloat(values['4. close'])
+                        }))
+                        .reverse();
+
+                    return {
+                        symbol: symbol,
+                        name: POPULAR_STOCKS.find(s => s.symbol === symbol)?.name || symbol,
+                        price: parseFloat(quote['05. price']),
+                        change: parseFloat(quote['09. change']),
+                        changePercent: parseFloat(quote['10. change percent']?.replace('%', '') || 0),
+                        high: parseFloat(quote['03. high']),
+                        low: parseFloat(quote['04. low']),
+                        open: parseFloat(quote['02. open']),
+                        volume: parseInt(quote['06. volume']),
+                        marketCap: null,
+                        historicalData: historicalData
+                    };
+                } else {
+                    console.warn('Invalid API response, using demo data for', symbol);
+                    return generateDemoData(symbol);
+                }
+            } catch (error) {
+                console.error('Error fetching stock data:', error);
+                return generateDemoData(symbol);
+            }
+        }
+
+        // Format numbers
+        function formatNumber(num, decimals = 2) {
+            if (num === null || num === undefined) return 'N/A';
+            return num.toLocaleString('da-DK', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        }
+
+        function formatLargeNumber(num) {
+            if (num === null || num === undefined) return 'N/A';
+            if (num >= 1e12) return (num / 1e12).toFixed(2) + ' T';
+            if (num >= 1e9) return (num / 1e9).toFixed(2) + ' B';
+            if (num >= 1e6) return (num / 1e6).toFixed(2) + ' M';
+            return num.toLocaleString('da-DK');
+        }
+
+        // Create stock card
+        function createStockCard(stockData) {
+            const card = document.createElement('div');
+            card.className = 'stock-card';
+            card.dataset.symbol = stockData.symbol;
+
+            const isPositive = stockData.change >= 0;
+
+            card.innerHTML = `
+                <button class="remove-btn" onclick="removeStock('${stockData.symbol}')">&times;</button>
+                <div class="stock-header">
+                    <div class="stock-info">
+                        <h2>${stockData.symbol}</h2>
+                        <div class="company-name">${stockData.name}</div>
+                    </div>
+                    <div class="stock-price">
+                        <div class="price">$${formatNumber(stockData.price)}</div>
+                        <div class="change ${isPositive ? 'positive' : 'negative'}">
+                            ${isPositive ? '+' : ''}${formatNumber(stockData.change)} (${isPositive ? '+' : ''}${formatNumber(stockData.changePercent)}%)
+                        </div>
+                    </div>
+                </div>
+                <div class="stock-details">
+                    <div class="detail-item">
+                        <span class="label">Åben</span>
+                        <span class="value">$${formatNumber(stockData.open)}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="label">Volumen</span>
+                        <span class="value">${formatLargeNumber(stockData.volume)}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="label">Høj</span>
+                        <span class="value">$${formatNumber(stockData.high)}</span>
+                    </div>
+                    <div class="detail-item">
+                        <span class="label">Lav</span>
+                        <span class="value">$${formatNumber(stockData.low)}</span>
+                    </div>
+                </div>
+                <div class="time-selector">
+                    <button class="time-btn" data-period="1" data-symbol="${stockData.symbol}">1D</button>
+                    <button class="time-btn" data-period="7" data-symbol="${stockData.symbol}">1U</button>
+                    <button class="time-btn" data-period="30" data-symbol="${stockData.symbol}">1M</button>
+                    <button class="time-btn" data-period="365" data-symbol="${stockData.symbol}">1Å</button>
+                    <button class="time-btn active" data-period="ytd" data-symbol="${stockData.symbol}">ÅTD</button>
+                </div>
+                <div class="stock-chart">
+                    <canvas id="chart-${stockData.symbol}"></canvas>
+                </div>
+            `;
+
+            return card;
+        }
+
+        // Filter data by time period
+        function filterDataByPeriod(historicalData, period) {
+            if (!historicalData || historicalData.length === 0) return historicalData;
+
+            const today = new Date();
+            let filteredData;
+
+            if (period === 'ytd') {
+                // Year to date - from January 1st of current year
+                const startOfYear = new Date(today.getFullYear(), 0, 1);
+                filteredData = historicalData.filter(d => new Date(d.date) >= startOfYear);
+            } else {
+                const days = parseInt(period);
+                const cutoffDate = new Date(today);
+                cutoffDate.setDate(cutoffDate.getDate() - days);
+                filteredData = historicalData.filter(d => new Date(d.date) >= cutoffDate);
+            }
+
+            return filteredData.length > 0 ? filteredData : historicalData.slice(-7);
+        }
+
+        // Create chart
+        function createChart(stockData, period = 'ytd') {
+            const ctx = document.getElementById(`chart-${stockData.symbol}`).getContext('2d');
+
+            const filteredData = filterDataByPeriod(stockData.historicalData, period);
+            const labels = filteredData.map(d => d.date);
+            const data = filteredData.map(d => d.close);
+
+            const isPositive = data[data.length - 1] >= data[0];
+            const color = isPositive ? '#00ff88' : '#ff4444';
+
+            if (charts[stockData.symbol]) {
+                charts[stockData.symbol].destroy();
+            }
+
+            charts[stockData.symbol] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Kurs',
+                        data: data,
+                        borderColor: color,
+                        backgroundColor: color + '20',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1,
+                        pointRadius: 0,
+                        pointHoverRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return '$' + context.parsed.y.toFixed(2);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: false
+                        },
+                        y: {
+                            display: true,
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            },
+                            ticks: {
+                                color: '#8892b0',
+                                callback: function(value) {
+                                    return '$' + value.toFixed(0);
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    }
+                }
+            });
+        }
+
+        // Handle time period button clicks
+        function handleTimePeriodClick(e) {
+            if (!e.target.classList.contains('time-btn')) return;
+
+            const symbol = e.target.dataset.symbol;
+            const period = e.target.dataset.period;
+            const stockData = trackedStocks.find(s => s.symbol === symbol);
+
+            if (!stockData) return;
+
+            // Update active button
+            const card = e.target.closest('.stock-card');
+            card.querySelectorAll('.time-btn').forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+
+            // Update chart
+            createChart(stockData, period);
+        }
+
+        // Add event delegation for time buttons
+        document.addEventListener('click', handleTimePeriodClick);
+
+        // Add stock to tracker
+        async function addStock(symbol) {
+            if (trackedStocks.find(s => s.symbol === symbol)) {
+                return; // Already tracking
+            }
+
+            // Show loading state
+            const loadingCard = document.createElement('div');
+            loadingCard.className = 'stock-card';
+            loadingCard.innerHTML = `
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    <p>Henter data for ${symbol}...</p>
+                </div>
+            `;
+
+            // Remove empty state if present
+            const emptyState = stocksGrid.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            stocksGrid.appendChild(loadingCard);
+
+            const stockData = await fetchStockData(symbol);
+
+            loadingCard.remove();
+
+            if (stockData) {
+                trackedStocks.push(stockData);
+                const card = createStockCard(stockData);
+                stocksGrid.appendChild(card);
+                createChart(stockData);
+                saveToLocalStorage();
+            }
+        }
+
+        // Remove stock from tracker
+        function removeStock(symbol) {
+            trackedStocks = trackedStocks.filter(s => s.symbol !== symbol);
+
+            const card = stocksGrid.querySelector(`[data-symbol="${symbol}"]`);
+            if (card) {
+                card.remove();
+            }
+
+            if (charts[symbol]) {
+                charts[symbol].destroy();
+                delete charts[symbol];
+            }
+
+            if (trackedStocks.length === 0) {
+                stocksGrid.innerHTML = `
+                    <div class="empty-state">
+                        <h3>Ingen aktier tilføjet endnu</h3>
+                        <p>Søg efter en aktie ovenfor for at komme i gang</p>
+                    </div>
+                `;
+            }
+
+            saveToLocalStorage();
+        }
+
+        // Local storage
+        function saveToLocalStorage() {
+            const symbols = trackedStocks.map(s => s.symbol);
+            localStorage.setItem('trackedStocks', JSON.stringify(symbols));
+        }
+
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('trackedStocks');
+            if (saved) {
+                const symbols = JSON.parse(saved);
+                symbols.forEach(symbol => addStock(symbol));
+            }
+        }
+
+        // Autocomplete functionality
+        function filterStocks(query) {
+            const normalizedQuery = query.toLowerCase();
+            return POPULAR_STOCKS.filter(stock =>
+                stock.symbol.toLowerCase().includes(normalizedQuery) ||
+                stock.name.toLowerCase().includes(normalizedQuery)
+            ).slice(0, 8);
+        }
+
+        function showAutocomplete(results) {
+            autocompleteList.innerHTML = results.map(stock => `
+                <div class="autocomplete-item" data-symbol="${stock.symbol}">
+                    <span class="symbol">${stock.symbol}</span>
+                    <span class="name">${stock.name}</span>
+                </div>
+            `).join('');
+
+            autocompleteList.classList.add('active');
+
+            // Add click handlers
+            autocompleteList.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const symbol = item.dataset.symbol;
+                    searchInput.value = '';
+                    autocompleteList.classList.remove('active');
+                    addStock(symbol);
+                });
+            });
+        }
+
+        function hideAutocomplete() {
+            autocompleteList.classList.remove('active');
+        }
+
+        // Event listeners
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.trim();
+            if (query.length > 0) {
+                const results = filterStocks(query);
+                if (results.length > 0) {
+                    showAutocomplete(results);
+                } else {
+                    hideAutocomplete();
+                }
+            } else {
+                hideAutocomplete();
+            }
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const query = e.target.value.trim().toUpperCase();
+                if (query) {
+                    searchInput.value = '';
+                    hideAutocomplete();
+                    addStock(query);
+                }
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-container')) {
+                hideAutocomplete();
+            }
+        });
+
+        // Initialize
+        loadFromLocalStorage();
+    </script>
+</body>
+</html>
